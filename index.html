@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0C1130">
+<title>합격 여부 조회</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@700;900&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --night:#0C1130; --night2:#232A7A; --paper:#F8F6FF; --ink:#141A3C; --muted:#656B92; --line:#D8DBF0;
+  --brand:#2B33B8; --rasp:#B3226B;
+  --serif:"Noto Serif KR","Batang",serif;
+  --sans:"Noto Sans KR",system-ui,-apple-system,"Malgun Gothic",sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{min-height:100vh;min-height:100dvh;font-family:var(--sans);color:#fff;line-height:1.6;-webkit-font-smoothing:antialiased;
+  background:radial-gradient(120% 80% at 50% -10%,var(--night2) 0%,var(--night) 62%) fixed var(--night)}
+main{min-height:100vh;min-height:100dvh;display:grid;align-content:center;gap:22px;max-width:460px;margin:0 auto;
+  padding:max(28px,env(safe-area-inset-top)) 20px max(28px,env(safe-area-inset-bottom))}
+h1{font:900 clamp(32px,9vw,42px)/1.2 var(--serif);margin:0;letter-spacing:-.02em}
+.lead{margin:8px 0 0;color:#B9BEE6;font-size:15px}
+.card{background:var(--paper);color:var(--ink);border-radius:26px;padding:24px 20px}
+.field{margin-bottom:16px}
+label{display:block;font-weight:700;font-size:14px;margin:0 0 6px}
+input{width:100%;height:54px;font:500 17px var(--sans);padding:0 16px;border:1.5px solid var(--line);border-radius:14px;background:#fff;color:var(--ink)}
+input::placeholder{color:#A4A9CC}
+input:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 4px rgba(43,51,184,.15)}
+.btn{width:100%;height:56px;border:0;border-radius:16px;background:var(--brand);color:#fff;font:700 17px var(--sans);cursor:pointer}
+.btn:active{transform:scale(.98)}
+.btn:disabled{opacity:.7;cursor:default}
+.btn.ghost{background:transparent;color:var(--ink);border:1.5px solid rgba(20,26,60,.18)}
+.btn:focus-visible{outline:3px solid #F5B83D;outline-offset:3px}
+.msg{min-height:22px;margin:12px 2px 0;font-size:14px;color:#C0392B}
+.msg:empty{min-height:0;margin:0}
+.note{color:#8F95C0;font-size:13px;text-align:center;margin:0}
+.hide{display:none!important}
+
+.res{border-radius:28px;padding:38px 22px 24px;text-align:center;color:var(--ink);animation:pop .55s cubic-bezier(.2,1.3,.4,1)}
+.res.pass{background:linear-gradient(170deg,#FFF6DB,#FFE3EE)}
+.res.calm{background:#E9ECF8}
+.res .who{margin:0 0 4px;font-size:16px;color:var(--muted);word-break:keep-all}
+.res .big{margin:0 0 10px;font:900 clamp(52px,17vw,72px)/1.15 var(--serif);letter-spacing:-.02em;outline:none}
+.res.pass .big{color:var(--rasp)}
+.res.calm .big{color:#3B4380}
+.res .sub{margin:0 0 26px;font-size:16px;word-break:keep-all}
+.acts{display:grid;gap:10px}
+@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.94)}}
+@media (prefers-reduced-motion:reduce){.res{animation:none}.btn:active{transform:none}}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:10}
+</style>
+</head>
+<body>
+<canvas id="fx" aria-hidden="true"></canvas>
+<main>
+  <header>
+    <h1>합격 여부 조회</h1>
+    <p class="lead">학번과 이름을 입력하면 결과를 바로 확인할 수 있어요.</p>
+  </header>
+
+  <section id="formView">
+    <form class="card" id="f" autocomplete="off" novalidate>
+      <div class="field">
+        <label for="sid">학번</label>
+        <input id="sid" placeholder="예: 10101" autocapitalize="off" autocorrect="off" spellcheck="false">
+      </div>
+      <div class="field" style="margin-bottom:20px">
+        <label for="sname">이름</label>
+        <input id="sname" placeholder="이름을 입력하세요" autocorrect="off" spellcheck="false">
+      </div>
+      <button class="btn" id="go" type="submit">결과 확인</button>
+      <p class="msg" id="msg" role="alert"></p>
+    </form>
+    <p class="note" style="margin-top:16px">학번과 이름이 명단과 똑같아야 조회돼요.</p>
+  </section>
+
+  <section id="resView" class="hide">
+    <div class="res" id="res">
+      <p class="who" id="who"></p>
+      <h2 class="big" id="big" tabindex="-1"></h2>
+      <p class="sub" id="sub"></p>
+      <div class="acts">
+        <button class="btn ghost" id="again" type="button">폭죽 다시 보기</button>
+        <button class="btn" id="back" type="button">다른 학번 조회하기</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function(){
+  var SALT = "e5d02d3757d1b521", ITER = 3000, LABELS = ["불합격", "합격"], DB = {"76d4460356639f57872a0a758874ab3ef11c818fa6502a21a12546dcff5de151": 0, "53c919af5d4ae2eb6f11c2113bc8517481b2604d890f6d76294908142de54362": 1};
+  var $ = function(id){ return document.getElementById(id); };
+
+  /*HASH_START*/
+  var K = [], H0 = [];
+  (function(){
+    var p = [], n = 2, i;
+    while (p.length < 64){ var ok = true; for (i = 0; i < p.length; i++){ if (n % p[i] === 0){ ok = false; break; } } if (ok) p.push(n); n++; }
+    for (i = 0; i < 64; i++){ K[i] = (Math.pow(p[i], 1/3) % 1) * 4294967296 | 0; if (i < 8) H0[i] = (Math.pow(p[i], 1/2) % 1) * 4294967296 | 0; }
+  })();
+  function sha256(bytes){
+    var l = bytes.length, nb = ((l + 9 + 63) >> 6) << 6, buf = new Uint8Array(nb);
+    buf.set(bytes); buf[l] = 0x80;
+    var dv = new DataView(buf.buffer);
+    dv.setUint32(nb - 4, (l * 8) >>> 0); dv.setUint32(nb - 8, Math.floor(l * 8 / 4294967296));
+    var h = H0.slice(), w = new Array(64), i, o;
+    for (o = 0; o < nb; o += 64){
+      for (i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);
+      for (i = 16; i < 64; i++){
+        var a = w[i-15], b = w[i-2];
+        var s0 = ((a >>> 7) | (a << 25)) ^ ((a >>> 18) | (a << 14)) ^ (a >>> 3);
+        var s1 = ((b >>> 17) | (b << 15)) ^ ((b >>> 19) | (b << 13)) ^ (b >>> 10);
+        w[i] = (w[i-16] + s0 + w[i-7] + s1) | 0;
+      }
+      var A = h[0], B = h[1], C = h[2], D = h[3], E = h[4], F = h[5], G = h[6], Hh = h[7];
+      for (i = 0; i < 64; i++){
+        var S1 = ((E >>> 6) | (E << 26)) ^ ((E >>> 11) | (E << 21)) ^ ((E >>> 25) | (E << 7));
+        var t1 = (Hh + S1 + ((E & F) ^ (~E & G)) + K[i] + w[i]) | 0;
+        var S0 = ((A >>> 2) | (A << 30)) ^ ((A >>> 13) | (A << 19)) ^ ((A >>> 22) | (A << 10));
+        var t2 = (S0 + ((A & B) ^ (A & C) ^ (B & C))) | 0;
+        Hh = G; G = F; F = E; E = (D + t1) | 0; D = C; C = B; B = A; A = (t1 + t2) | 0;
+      }
+      h[0] = (h[0] + A) | 0; h[1] = (h[1] + B) | 0; h[2] = (h[2] + C) | 0; h[3] = (h[3] + D) | 0;
+      h[4] = (h[4] + E) | 0; h[5] = (h[5] + F) | 0; h[6] = (h[6] + G) | 0; h[7] = (h[7] + Hh) | 0;
+    }
+    var out = new Uint8Array(32), od = new DataView(out.buffer);
+    for (i = 0; i < 8; i++) od.setUint32(i * 4, h[i] >>> 0);
+    return out;
+  }
+  function nid(s){ return String(s).normalize("NFKC").replace(/\s+/g, "").toUpperCase(); }
+  function nname(s){ return String(s).normalize("NFKC").replace(/\s+/g, ""); }
+  function hashKey(id, nm){
+    var h = sha256(new TextEncoder().encode(SALT + "|" + id + "|" + nm));
+    for (var i = 0; i < ITER; i++) h = sha256(h);
+    var hex = ""; for (i = 0; i < 32; i++) hex += (h[i] < 16 ? "0" : "") + h[i].toString(16);
+    return hex;
+  }
+  /*HASH_END*/
+
+  /* ---------- 폭죽 ---------- */
+  var cv = $("fx"), cx = cv.getContext("2d"), P = [], raf = 0, W = 0, H = 0, T = 0, timers = [], endAt = 0;
+  var calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var COL = ["#FFD166", "#FF6B9A", "#7BE0FF", "#A99BFF", "#7CF5B0", "#FFFFFF", "#FF9F5A"];
+  function rnd(a, b){ return a + Math.random() * (b - a); }
+  function pick(){ return COL[Math.random() * COL.length | 0]; }
+  function fit(){
+    var d = Math.min(window.devicePixelRatio || 1, 2);
+    W = window.innerWidth; H = window.innerHeight;
+    cv.width = W * d; cv.height = H * d; cx.setTransform(d, 0, 0, d, 0, 0);
+  }
+  function burst(x, y){
+    var n = Math.round(rnd(70, 100)), c1 = pick(), c2 = pick();
+    for (var i = 0; i < n; i++){
+      var a = Math.PI * 2 * i / n + rnd(-.05, .05), s = rnd(1.5, 6.2);
+      P.push({ k: 0, x: x, y: y, px: x, py: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, r: rnd(1.6, 3), c: Math.random() < .5 ? c1 : c2, l: 1, d: rnd(.009, .018) });
+    }
+  }
+  function rocket(){ P.push({ k: 1, x: rnd(W * .15, W * .85), y: H + 10, vy: -rnd(9, 12.5), ty: rnd(H * .12, H * .42), c: pick() }); }
+  function rain(){
+    var n = Math.round(Math.min(W, 600) / 5);
+    for (var i = 0; i < n; i++) P.push({ k: 2, x: rnd(0, W), y: rnd(-H * .25, -10), vx: rnd(-1, 1), vy: rnd(2, 4.5), w: rnd(6, 11), h: rnd(4, 7), a: rnd(0, 6.28), va: rnd(-.2, .2), ph: rnd(0, 6.28), c: pick(), l: 1, d: rnd(.0025, .005) });
+  }
+  function stopFx(){
+    timers.forEach(clearTimeout); timers = []; P = [];
+    if (raf){ cancelAnimationFrame(raf); raf = 0; }
+    cx.clearRect(0, 0, W, H);
+  }
+  function loop(){
+    T++; cx.clearRect(0, 0, W, H);
+    var keep = [];
+    for (var i = 0; i < P.length; i++){
+      var p = P[i];
+      if (p.k === 0){
+        p.px = p.x; p.py = p.y; p.vx *= .985; p.vy = p.vy * .985 + .07; p.x += p.vx; p.y += p.vy; p.l -= p.d;
+        if (p.l <= 0) continue;
+        cx.globalAlpha = Math.max(p.l, 0) * (.65 + Math.random() * .35); cx.strokeStyle = p.c;
+        cx.lineWidth = p.r * (.5 + p.l * .5); cx.lineCap = "round";
+        cx.beginPath(); cx.moveTo(p.px, p.py); cx.lineTo(p.x, p.y); cx.stroke();
+      } else if (p.k === 1){
+        p.y += p.vy; p.vy *= .992;
+        if (p.y <= p.ty || p.vy > -2.5){ burst(p.x, p.y); continue; }
+        cx.globalAlpha = .9; cx.strokeStyle = "#FFE9A8"; cx.lineWidth = 2.5; cx.lineCap = "round";
+        cx.beginPath(); cx.moveTo(p.x, p.y); cx.lineTo(p.x, p.y + 16); cx.stroke();
+      } else {
+        p.vy = Math.min(p.vy + .012, 5); p.x += p.vx + Math.sin(T * .04 + p.ph) * .7; p.y += p.vy; p.a += p.va; p.l -= p.d;
+        if (p.l <= 0 || p.y > H + 30) continue;
+        cx.globalAlpha = p.l < .3 ? p.l / .3 : 1; cx.fillStyle = p.c;
+        cx.save(); cx.translate(p.x, p.y); cx.rotate(p.a); cx.scale(1, Math.cos(p.a * 2));
+        cx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); cx.restore();
+      }
+      keep.push(p);
+    }
+    cx.globalAlpha = 1;
+    P = keep;
+    if (P.length || performance.now() < endAt) raf = requestAnimationFrame(loop);
+    else { raf = 0; cx.clearRect(0, 0, W, H); }
+  }
+  function fireworks(){
+    if (calm) return;
+    stopFx(); fit();
+    endAt = performance.now() + 3600;
+    burst(W / 2, H * .3);
+    for (var i = 0; i < 7; i++) timers.push(setTimeout(rocket, 250 + i * 420 + rnd(0, 160)));
+    timers.push(setTimeout(rain, 150)); timers.push(setTimeout(rain, 2100));
+    raf = requestAnimationFrame(loop);
+  }
+  window.addEventListener("resize", function(){ if (raf) fit(); });
+
+  /* ---------- 조회 ---------- */
+  var sid = $("sid"), sname = $("sname"), msg = $("msg"), go = $("go");
+  $("f").addEventListener("submit", function(e){
+    e.preventDefault();
+    var id = nid(sid.value), nm = nname(sname.value);
+    if (!id || !nm){ msg.textContent = "학번과 이름을 모두 입력해 주세요."; (id ? sname : sid).focus(); return; }
+    msg.textContent = ""; go.disabled = true; go.textContent = "확인하는 중…";
+    if (document.activeElement) document.activeElement.blur();
+    setTimeout(function(){
+      var key = hashKey(id, nm), idx = DB[key];
+      go.disabled = false; go.textContent = "결과 확인";
+      if (idx === undefined){ msg.textContent = "일치하는 학번과 이름을 찾지 못했어요. 입력한 내용을 다시 확인해 주세요."; return; }
+      show(LABELS[idx], sname.value.trim());
+    }, 650);
+  });
+
+  function show(label, name){
+    var pass = label === "합격", res = $("res");
+    res.className = "res " + (pass ? "pass" : "calm");
+    $("who").textContent = name + "님";
+    $("big").textContent = label;
+    $("sub").innerHTML = pass ? "진심으로 축하드려요!"
+      : label === "불합격" ? "이번에는 아쉽게도 함께하지 못하게 되었어요.<br>그동안 정말 수고 많으셨어요."
+      : "자세한 내용은 담당자에게 문의해 주세요.";
+    $("again").classList.toggle("hide", !pass || calm);
+    $("formView").classList.add("hide"); $("resView").classList.remove("hide");
+    window.scrollTo(0, 0); $("big").focus({ preventScroll: true });
+    if (pass) fireworks();
+  }
+  $("again").addEventListener("click", fireworks);
+  $("back").addEventListener("click", function(){
+    stopFx(); sid.value = ""; sname.value = "";
+    $("resView").classList.add("hide"); $("formView").classList.remove("hide"); sid.focus();
+  });
+})();
+</script>
+</body>
+</html>
